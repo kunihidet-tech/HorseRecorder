@@ -19,10 +19,21 @@ namespace AnkleRecorder.Editor
             Directory.CreateDirectory("Assets/AnkleRecorder/Scenes");
             EditorSceneManager.SaveScene(scene, "Assets/AnkleRecorder/Scenes/Main.unity");
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scene.path, true) };
-            PlayerSettings.companyName = "Research"; PlayerSettings.productName = "Ankle Recorder";
+            PlayerSettings.companyName = "Research"; PlayerSettings.productName = "Horse IMU Recorder";
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS, "jp.research.anklerecorder");
+            ConfigureIPad();
+        }
+        [MenuItem("Ankle Recorder/Configure iPad")]
+        public static void ConfigureIPad()
+        {
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPadOnly;
             PlayerSettings.iOS.targetOSVersionString = "17.0";
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = true;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            AssetDatabase.SaveAssets();
         }
         [MenuItem("Ankle Recorder/Export iOS")]
         public static void Export()
@@ -37,7 +48,7 @@ namespace AnkleRecorder.Editor
         {
             if (target != BuildTarget.iOS) return;
             var plist = new PlistDocument(); string file = Path.Combine(path, "Info.plist"); plist.ReadFromFile(file);
-            plist.root.SetString("NSBluetoothAlwaysUsageDescription", "左右の足首のmocopiに接続し、走行時のセンサーデータを記録します。");
+            plist.root.SetString("NSBluetoothAlwaysUsageDescription", "馬の四肢などに装着したmocopiに接続し、運動時のセンサーデータを記録します。");
             plist.root.SetBoolean("UIFileSharingEnabled", true); plist.root.SetBoolean("LSSupportsOpeningDocumentsInPlace", true);
             plist.WriteToFile(file);
             string pbx = PBXProject.GetPBXProjectPath(path); var project = new PBXProject(); project.ReadFromFile(pbx);

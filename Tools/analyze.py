@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
 """Report receiver timing. Nearest arrival differences do not measure sensor clock synchronization."""
-import argparse, bisect, csv, json, statistics
+import argparse, csv, json, statistics
 from pathlib import Path
 
 def analyze(path):
-    groups = {'left': [], 'right': []}
+    groups = {}
+    assignments = {}
     with path.open(encoding='utf-8-sig', newline='') as f:
         for row in csv.DictReader(f):
-            groups[row['side']].append((float(row['receive_elapsed_s']), int(row['sensor_timestamp'])))
+            record_type = row.get('Record_Type', 'SAMPLE')
+            if record_type == 'META':
+                config = json.loads(row['Session_Config_JSON'])
+                sensors = config.get('Measurement', {}).get('sensorAssignments', [])
+                assignments = {s['sensorNumber']: s for s in sensors if isinstance(s, dict)}
+            if record_type != 'SAMPLE': continue
+            # v2 identifies individual sensors by short number, not by mutable mounting labels.
+            sensor = row.get('Sensor_Number') or row.get('Limb') or row.get('side') or row.get('Sensor_ID')
+            groups.setdefault(sensor, []).append((float(row.get('Receive_Timestamp_s', row.get('receive_elapsed_s'))), int(row.get('Sensor_Timestamp_Raw', row.get('sensor_timestamp')))))
     report = {}
     for side, rows in groups.items():
         times = [r[0] for r in rows]
@@ -22,12 +31,8 @@ def analyze(path):
             suspected_arrival_gaps=sum(x>2.5*median for x in intervals) if median else 0,
             nonincreasing_receive_times=sum(x<=0 for x in intervals),
             nonincreasing_sensor_timestamps=sum(b[1]<=a[1] for a,b in zip(rows,rows[1:])))
-    right=sorted(r[0] for r in groups['right']); offsets=[]
-    for t,_ in groups['left']:
-        pos=bisect.bisect_left(right,t)
-        candidates=right[max(0,pos-1):pos+1]
-        if candidates: offsets.append(min(abs(x-t) for x in candidates)*1000)
-    report['nearest_opposite_arrival_ms'] = dict(median=statistics.median(offsets), maximum=max(offsets)) if offsets else None
+        if side in assignments:
+            report[side]['sensor'] = assignments[side]
     report['limitations'] = 'Arrival differences are not clock synchronization accuracy. Gaps are heuristic; no sequence number or confirmed timestamp unit is available.'
     return report
 

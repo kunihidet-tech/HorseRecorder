@@ -6,4 +6,5 @@ UserSettings/
 Builds/
 *.csproj
 *.sln
+.vscode/settings.json
 .DS_Store
